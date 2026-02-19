@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  customer      Customer?
+  sessions      Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Customer {
+  id                String            @id @default(cuid())
+  clientId          String            @unique
+  userId            String            @unique
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName      String
+  tier              String            @default("basic")
+  subscriptionActive Boolean          @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  settings          CustomerSettings?
+  auditLogs         AuditLog[]
+  stripeCustomer    StripeCustomer?
+}
+
+model CustomerSettings {
+  id                  String   @id @default(cuid())
+  customerId          String   @unique
+  customer            Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  allowedDomain       String
+  
+  logoUrl             String?
+  contactUrl          String   @default("#")
+  
+  bgColor             String   @default("#0a0a0a")
+  cardBgColor         String   @default("#1a1a1a")
+  accentColor         String   @default("#d4af37")
+  textPrimaryColor    String   @default("#ffffff")
+  textSecondaryColor  String   @default("#a0a0a0")
+  
+  defaultCurrency     String   @default("USD")
+  defaultLanguage     String   @default("en")
+  
+  defaultDiscountPercent Float  @default(20)
+  
+  karatOverrides      Json     @default("{}")
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  userId     String
+  action     String
+  beforeData Json?
+  afterData  Json?
+  createdAt  DateTime @default(now())
+  
+  @@index([customerId, createdAt])
+}
+
+model StripeCustomer {
+  id                 String   @id @default(cuid())
+  customerId         String   @unique
+  customer           Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  stripeCustomerId   String   @unique
+  stripeSubscriptionId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
